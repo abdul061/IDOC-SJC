@@ -1,0 +1,29 @@
+const HODDepartment = require("../models/HODDepartment");
+const Class = require("../models/Class");
+
+const idOf = user => user?.id || user?._id;
+exports.departmentsFor = async user => {
+  if (user?.role === "admin") return null;
+  if (user?.role !== "hod") return [];
+  return HODDepartment.find({ hod: idOf(user) }).distinct("department");
+};
+exports.hasDepartment = async (user, departmentId) => {
+  if (user?.role === "admin") return true;
+  if (user?.role !== "hod") return false;
+  return !!(await HODDepartment.exists({ hod: idOf(user), department: departmentId?._id || departmentId }));
+};
+exports.classesQueryFor = async user => {
+  if (user?.role === "admin") return {};
+  if (user?.role === "hod") {
+    const departments = await exports.departmentsFor(user);
+    return { course: { $in: departments } };
+  }
+  return null;
+};
+exports.classIsInDepartment = async (user, classId) => {
+  if (user?.role === "admin") return true;
+  if (user?.role !== "hod") return false;
+  const row = await Class.findById(classId?._id || classId).select("course").lean();
+  return !!row && exports.hasDepartment(user, row.course);
+};
+exports.idOf = idOf;

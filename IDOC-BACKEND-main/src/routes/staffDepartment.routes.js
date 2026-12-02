@@ -1,0 +1,10 @@
+const express = require("express");
+const auth = require("../middleware/auth.middleware");
+const allowRoles = require("../middleware/role.middleware");
+const controller = require("../controllers/staffDepartment.controller");
+const router = express.Router();
+router.use(auth);
+router.get("/", allowRoles("admin", "hod", "staff"), controller.list);
+router.post("/", allowRoles("admin"), controller.create);
+router.delete("/:id", allowRoles("admin"), controller.remove);
+module.exports = router;

@@ -1,0 +1,1 @@
+{"indexes":[{"v":{"$numberInt":"2"},"key":{"_id":{"$numberInt":"1"}},"name":"_id_"},{"v":{"$numberInt":"2"},"key":{"student":{"$numberInt":"1"},"topic":{"$numberInt":"1"}},"name":"student_1_topic_1","unique":true}],"uuid":"26698589ceb04298a68e935047bb09b4","collectionName":"savedtopics","type":"collection"}
