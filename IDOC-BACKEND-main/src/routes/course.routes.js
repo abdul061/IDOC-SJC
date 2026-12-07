@@ -17,7 +17,7 @@ router.get("/", authenticateUser, getCourses);
 
 router.get("/:id", authenticateUser, getCourseById);
 
-router.post("/", authenticateUser, allowRoles("admin"), createCourse);
+router.post("/", authenticateUser, allowRoles("admin", "hod"), createCourse);
 
 router.patch("/:id", authenticateUser, allowRoles("hod"), updateCourse);
 

@@ -3,7 +3,7 @@ const departments = require("../services/departmentAccess.service");
 
 const createCourse = async (req, res) => {
   try {
-    if (req.user.role !== "admin") return res.status(403).json({ success: false, message: "Only admin can create departments" });
+    if (req.user.role !== "admin" && req.user.role !== "hod") return res.status(403).json({ success: false, message: "Only admin or HOD can create courses" });
     const {
       name,
       code,

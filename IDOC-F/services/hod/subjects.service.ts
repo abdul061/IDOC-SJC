@@ -1,10 +1,16 @@
 import { apiClient } from "@/lib/apiClient";
 
+export interface CourseReference {
+  _id: string;
+  name: string;
+  code: string;
+}
+
 export interface Subject {
   _id: string;
   name: string;
   code: string;
-  course: string;
+  course: CourseReference;
   class: {
     _id: string;
     name: string;
@@ -34,7 +40,7 @@ export async function getSubjects(): Promise<Subject[]> {
 export async function createSubject(payload: {
   name: string;
   code: string;
-  course: string;
+  course: CourseReference | string;
   class: string;
   year: number;
   semester: number;
@@ -54,4 +60,16 @@ export async function deleteSubject(
   await apiClient(`/api/subjects/${id}`, {
     method: "DELETE",
   });
+}
+
+export async function updateSubject(
+  id: string,
+  payload: Partial<{ name: string; code: string; year: number; semester: number; credits: number }>
+): Promise<Subject> {
+  const data = await apiClient(`/api/subjects/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+
+  return data.subject;
 }

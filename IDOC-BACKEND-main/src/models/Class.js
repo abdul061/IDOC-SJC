@@ -42,6 +42,10 @@ const classSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+    totalMembers: {
+      type: Number,
+      default: 0,
+    },
   },
   {
     timestamps: true,

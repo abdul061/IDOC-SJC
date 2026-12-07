@@ -1,7 +1,13 @@
+const mongoose = require("mongoose");
 const HODDepartment = require("../models/HODDepartment");
 const Class = require("../models/Class");
 
-const idOf = user => user?.id || user?._id;
+const isObjectIdString = (s) => typeof s === "string" && /^[0-9a-fA-F]{24}$/.test(s);
+
+const idOf = user => {
+  const id = user?.id || user?._id;
+  return id instanceof mongoose.Types.ObjectId ? id : (isObjectIdString(id) ? new mongoose.Types.ObjectId(id) : id);
+};
 exports.departmentsFor = async user => {
   if (user?.role === "admin") return null;
   if (user?.role !== "hod") return [];

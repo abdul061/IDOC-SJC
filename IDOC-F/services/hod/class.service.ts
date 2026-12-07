@@ -53,8 +53,26 @@ export async function createClass(
 
 export async function getHodClasses(): Promise<HodClass[]> {
   const data = (await apiClient(
-    "/api/classes"
+    "/api/classes?includeOld=true"
   )) as GetClassesResponse;
 
   return data.classes;
+}
+
+export async function deleteClass(id: string): Promise<void> {
+  await apiClient(`/api/classes/${id}`, {
+    method: "DELETE",
+  });
+}
+
+export async function updateClass(
+  id: string,
+  payload: Partial<HodClass>
+): Promise<HodClass> {
+  const data = (await apiClient(`/api/classes/${id}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  })) as CreateClassResponse;
+
+  return data.class;
 }

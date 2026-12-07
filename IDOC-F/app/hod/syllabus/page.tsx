@@ -15,6 +15,10 @@ import {
   getSubjects,
   Subject,
 } from "@/services/hod/subjects.service";
+import {
+  getClasses,
+  Class,
+} from "@/services/class.service";
 
 export default function SyllabusPage() {
 
@@ -29,21 +33,25 @@ export default function SyllabusPage() {
   const [selectedSemester, setSelectedSemester] = useState("");
   const [selectedSubjectId, setSelectedSubjectId] = useState("");
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [classes, setClasses] = useState<Class[]>([]);
   const [saving, setSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   useEffect(() => {
     const loadData = async () => {
       try {
-        const [courseData, subjectData] =
+        const [courseData, subjectData, classData] =
           await Promise.all([
             getCourses(),
             getSubjects(),
+            getClasses(),
           ]);
         console.log("COURSES:", courseData);
         console.log("SUBJECTS:", subjectData);
+        console.log("CLASSES:", classData);
         setCourses(courseData);
         setSubjects(subjectData);
+        setClasses(classData);
 
         if (courseData.length > 0) {
           setSelectedCourseId(
@@ -72,24 +80,27 @@ export default function SyllabusPage() {
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
 
+  // Build a map of classId -> courseId from fetched classes
+  const classCourseMap = useMemo(() => {
+    const map = new Map<string, string>();
+    classes.forEach((c) => {
+      if (c.course?._id) {
+        map.set(c._id, c.course._id);
+      }
+    });
+    return map;
+  }, [classes]);
+
   const filteredSubjects = useMemo((): Subject[] => {
-    if (!selectedCourseId) return [];
-
-    const selectedCourse = courses.find(
-      (course) => course._id === selectedCourseId
-    );
-
-    if (!selectedCourse) return [];
+    if (!selectedCourseId) return subjects;
 
     return subjects.filter((subject: Subject) => {
-      if (!subject.class?.name) return false;
+      if (!subject.class?._id) return false;
 
-      return (
-        normalizeName(subject.class.name) ===
-        normalizeName(selectedCourse.name)
-      );
+      const classCourseId = classCourseMap.get(subject.class._id);
+      return classCourseId === selectedCourseId;
     });
-  }, [subjects, courses, selectedCourseId]);
+  }, [subjects, classes, selectedCourseId, classCourseMap]);
 
   const semesters = ["1", "2", "3", "4", "5", "6"];
 

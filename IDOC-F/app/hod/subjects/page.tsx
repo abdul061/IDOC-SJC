@@ -13,6 +13,11 @@ import {
   Class,
 } from "@/services/class.service";
 
+import {
+  getCourses,
+  Course,
+} from "@/services/hod/course.service";
+
 
 export default function SubjectsPage() {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -21,34 +26,58 @@ export default function SubjectsPage() {
 
   const [classes, setClasses] = useState<Class[]>([]);
   const [selectedClassId, setSelectedClassId] = useState("");
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [selectedCourseId, setSelectedCourseId] = useState("");
 
   useEffect(() => {
-    const loadClasses = async () => {
+    const loadData = async () => {
       try {
-        const data = await getClasses();
+        const [courseData, classData] = await Promise.all([
+          getCourses(),
+          getClasses(),
+        ]);
 
-        setClasses(data);
+        setCourses(courseData);
+        setClasses(classData);
 
-        // Select first class automatically
-        if (data.length > 0) {
-          setSelectedClassId(data[0]._id);
+        // Select first course automatically
+        if (courseData.length > 0) {
+          setSelectedCourseId(courseData[0]._id);
+        }
+
+        // Filter classes by selected course
+        const filteredClasses = classData.filter(
+          (c) => c.course?._id === selectedCourseId
+        );
+        if (filteredClasses.length > 0) {
+          setSelectedClassId(filteredClasses[0]._id);
+        } else if (classData.length > 0) {
+          setSelectedClassId(classData[0]._id);
         }
       } catch (error) {
-        console.error(
-          "Failed to load classes:",
-          error
-        );
-
+        console.error("Failed to load data:", error);
         setError(
           error instanceof Error
             ? error.message
-            : "Failed to load classes"
+            : "Failed to load data"
         );
       }
     };
 
-    loadClasses();
+    loadData();
   }, []);
+
+  // When course changes, filter classes and select first matching class
+  useEffect(() => {
+    const matchingClasses = classes.filter(
+      (c) => c.course?._id === selectedCourseId
+    );
+    if (matchingClasses.length > 0) {
+      setSelectedClassId(matchingClasses[0]._id);
+    } else {
+      setSelectedClassId("");
+    }
+  }, [selectedCourseId, classes]);
 
 
   useEffect(() => {
@@ -81,6 +110,8 @@ export default function SubjectsPage() {
     name: "",
     code: "",
     credits: "4",
+    year: "",
+    semester: "",
   });
 
   const selectedClass = useMemo(() => {
@@ -101,10 +132,13 @@ export default function SubjectsPage() {
   }, [subjects, selectedClass]);
 
   const openCreateModal = () => {
+    const classData = classes.find((c) => c._id === selectedClassId);
     setNewSubject({
       name: "",
       code: "",
       credits: "4",
+      year: classData ? String(classData.year) : "",
+      semester: classData ? String(classData.semester) : "",
     });
 
     setIsModalOpen(true);
@@ -118,10 +152,12 @@ export default function SubjectsPage() {
 
     if (
       !newSubject.name.trim() ||
-      !newSubject.code.trim()
+      !newSubject.code.trim() ||
+      !newSubject.year.trim() ||
+      !newSubject.semester.trim()
     ) {
       setError(
-        "Subject name and code are required"
+        "Subject name, code, year and semester are required"
       );
       return;
     }
@@ -136,8 +172,8 @@ export default function SubjectsPage() {
         course: selectedClass.course,
         class: selectedClass._id,
 
-        year: selectedClass.year,
-        semester: selectedClass.semester,
+        year: Number(newSubject.year),
+        semester: Number(newSubject.semester),
 
         credits: Number(newSubject.credits),
       });
@@ -153,6 +189,8 @@ export default function SubjectsPage() {
         name: "",
         code: "",
         credits: "4",
+        year: "",
+        semester: "",
       });
 
     } catch (error) {
@@ -476,9 +514,9 @@ export default function SubjectsPage() {
               </label>
 
               <select
-                value={selectedClassId}
+                value={selectedCourseId}
                 onChange={(e) =>
-                  setSelectedClassId(e.target.value)
+                  setSelectedCourseId(e.target.value)
                 }
                 className="
                           w-full
@@ -494,15 +532,15 @@ export default function SubjectsPage() {
                         "
               >
                 <option value="">
-                  Select class
+                  Select course
                 </option>
 
-                {classes.map((item) => (
+                {courses.map((item) => (
                   <option
                     key={item._id}
                     value={item._id}
                   >
-                    {item.name}
+                    {item.name} ({item.code})
                   </option>
                 ))}
               </select>
@@ -561,17 +599,19 @@ export default function SubjectsPage() {
                   Select class
                 </option>
 
-                {classes.map((item) => (
-                  <option
-                    key={item._id}
-                    value={item._id}
-                  >
-                    {item.name}
-                    {item.section
-                      ? ` - ${item.section}`
-                      : ""}
-                  </option>
-                ))}
+                {classes
+                  .filter((c) => c.course?._id === selectedCourseId)
+                  .map((item) => (
+                    <option
+                      key={item._id}
+                      value={item._id}
+                    >
+                      {item.name}
+                      {item.section
+                        ? ` - ${item.section}`
+                        : ""}
+                    </option>
+                  ))}
               </select>
             </div>
             {/* YEAR */}
@@ -606,7 +646,7 @@ export default function SubjectsPage() {
     "
               >
                 {selectedClass
-                  ? `Year ${selectedClass.year}`
+                  ? `${selectedClass.course?.name || "—"} · Year ${selectedClass.year}`
                   : "Select a class"}
               </div>
             </div>
@@ -709,7 +749,7 @@ export default function SubjectsPage() {
               >
 
                 {selectedClass
-                  ? `Year ${selectedClass.year} · Semester ${selectedClass.semester}`
+                  ? `${selectedClass.course?.name || "—"} · Year ${selectedClass.year} · Semester ${selectedClass.semester}`
                   : "No class selected"}
               </p>
 
@@ -1008,7 +1048,7 @@ export default function SubjectsPage() {
                   "
                 >
                   {selectedClass
-                    ? `${selectedClass.name} · Year ${selectedClass.year} · Semester ${selectedClass.semester}`
+                    ? `${selectedClass.course?.name || "—"} · ${selectedClass.name} · Year ${selectedClass.year} · Semester ${selectedClass.semester}`
                     : "No class selected"}
                 </p>
               </div>
@@ -1176,6 +1216,102 @@ export default function SubjectsPage() {
                   <option value="4">4 Credits</option>
                   <option value="5">5 Credits</option>
                   <option value="6">6 Credits</option>
+                </select>
+
+              </div>
+
+              {/* YEAR */}
+
+              <div>
+
+                <label
+                  className="
+                    mb-2 block
+                    text-[10px]
+                    font-semibold
+                    uppercase
+                    tracking-wider
+                    text-black/30
+
+                    dark:text-white/30
+                  "
+                >
+                  Year
+                </label>
+
+                <select
+                  value={newSubject.year}
+                  onChange={(e) =>
+                    setNewSubject({
+                      ...newSubject,
+                      year: e.target.value,
+                    })
+                  }
+                  className="
+                    w-full
+                    rounded-xl
+                    border border-black/[0.08]
+                    bg-black/[0.02]
+                    px-4 py-3
+                    text-xs
+                    outline-none
+
+                    dark:border-white/[0.08]
+                    dark:bg-white/[0.04]
+                    dark:text-white
+                  "
+                >
+                  <option value="1">1st Year</option>
+                  <option value="2">2nd Year</option>
+                  <option value="3">3rd Year</option>
+                  <option value="4">4th Year</option>
+                </select>
+
+              </div>
+
+              {/* SEMESTER */}
+
+              <div>
+
+                <label
+                  className="
+                    mb-2 block
+                    text-[10px]
+                    font-semibold
+                    uppercase
+                    tracking-wider
+                    text-black/30
+
+                    dark:text-white/30
+                  "
+                >
+                  Semester
+                </label>
+
+                <select
+                  value={newSubject.semester}
+                  onChange={(e) =>
+                    setNewSubject({
+                      ...newSubject,
+                      semester: e.target.value,
+                    })
+                  }
+                  className="
+                    w-full
+                    rounded-xl
+                    border border-black/[0.08]
+                    bg-black/[0.02]
+                    px-4 py-3
+                    text-xs
+                    outline-none
+
+                    dark:border-white/[0.08]
+                    dark:bg-white/[0.04]
+                    dark:text-white
+                  "
+                >
+                  <option value="1">Semester 1</option>
+                  <option value="2">Semester 2</option>
                 </select>
 
               </div>

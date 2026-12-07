@@ -23,12 +23,23 @@ const API_URL =
   process.env.NEXT_PUBLIC_API_URL ||
   "http://localhost:5000";
 
+const getAuthHeaders = () => {
+  const token = typeof window !== "undefined" ? localStorage.getItem("accessToken") : null;
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+};
+
 export async function getAssignments(): Promise<
   SubjectAssignment[]
 > {
   const response = await fetch(
     `${API_URL}/api/subject-assignments`,
     {
+      headers: {
+        ...getAuthHeaders(),
+      },
       credentials: "include",
     }
   );
@@ -54,7 +65,7 @@ export async function createAssignment(
       method: "POST",
 
       headers: {
-        "Content-Type": "application/json",
+        ...getAuthHeaders(),
       },
 
       credentials: "include",
@@ -84,6 +95,11 @@ export async function deleteAssignment(
     `${API_URL}/api/subject-assignments/${assignmentId}`,
     {
       method: "DELETE",
+
+      headers: {
+        ...getAuthHeaders(),
+      },
+
       credentials: "include",
     }
   );

@@ -1,9 +1,15 @@
 import { apiClient } from "@/lib/apiClient";
 
+export interface CourseReference {
+  _id: string;
+  name: string;
+  code: string;
+}
+
 export interface Class {
   _id: string;
   name: string;
-  course: string;
+  course: CourseReference;
   year: number;
   semester: number;
   section: string;

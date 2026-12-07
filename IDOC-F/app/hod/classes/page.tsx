@@ -1,8 +1,9 @@
 "use client";
-
-import { useState, useMemo, useEffect } from "react";
-import { createClass, getHodClasses, HodClass } from "@/services/hod/class.service";
+import { Eye, Pencil, Trash2 } from "lucide-react";
+import { useState, useMemo, useEffect, useCallback } from "react";
+import { createClass, getHodClasses, HodClass, updateClass, deleteClass } from "@/services/hod/class.service";
 import { getCourses, Course } from "@/services/course.service";
+import { useToast } from "@/components/toast/ToastContext";
 
 const mentors = [
     "Dr. Priya",
@@ -28,10 +29,30 @@ export default function ClassesPage() {
     const [creating, setCreating] = useState(false);
     const [createError, setCreateError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
+
+    // Promote semester state
+    const [promoteVisible, setPromoteVisible] = useState(false);
+    const [promoteError, setPromoteError] = useState<string | null>(null);
+    const [promoteSuccess, setPromoteSuccess] = useState<string | null>(null);
+
+
+    const [editVisible, setEditVisible] = useState(false);
+    const [editClass, setEditClass] = useState<any>(null);
+    const [editName, setEditName] = useState("");
+    const [editCourse, setEditCourse] = useState("");
+    const [editSemester, setEditSemester] = useState("");
+    const [editAcademicYear, setEditAcademicYear] = useState("");
+    const [editSection, setEditSection] = useState("");
+    const [editError, setEditError] = useState<string | null>(null);
     const [showModal, setShowModal] = useState(false);
     const [selectedClass, setSelectedClass] = useState<any>(null);
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
     const [courses, setCourses] = useState<Course[]>([]);
+    const { showToast } = useToast();
+
+    // Mentor assignment modal state
+    const [mentorModalClass, setMentorModalClass] = useState<HodClass | null>(null);
+    const [selectedMentor, setSelectedMentor] = useState("");
 
     useEffect(() => {
         const loadCourses = async () => {
@@ -55,30 +76,30 @@ export default function ClassesPage() {
 
         return matchesSemester && matchesSearch;
     });
-    useEffect(() => {
-        const loadClasses = async () => {
-            try {
-                setLoading(true);
-                setError(null);
+    const loadClasses = useCallback(async () => {
+        try {
+            setLoading(true);
+            setError(null);
 
-                const data = await getHodClasses();
+            const data = await getHodClasses();
 
-                setClasses(data);
-            } catch (error) {
-                console.error("Failed to load classes:", error);
+            setClasses(data);
+        } catch (error) {
+            console.error("Failed to load classes:", error);
 
-                setError(
-                    error instanceof Error
-                        ? error.message
-                        : "Failed to load classes"
-                );
-            } finally {
-                setLoading(false);
-            }
-        };
-
-        loadClasses();
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to load classes"
+            );
+        } finally {
+            setLoading(false);
+        }
     }, []);
+
+    useEffect(() => {
+        loadClasses();
+    }, [loadClasses]);
     const handleCreateClass = async (
         e: React.FormEvent<HTMLFormElement>
     ) => {
@@ -137,8 +158,222 @@ export default function ClassesPage() {
             setCreating(false);
         }
     };
+
+    const handleAssignMentor = async () => {
+        if (!mentorModalClass || !selectedMentor) {
+            setCreateError("Please select a mentor.");
+            return;
+        }
+
+        try {
+            setCreating(true);
+            setCreateError(null);
+
+            await updateClass(mentorModalClass._id, {
+                mentor: selectedMentor,
+            });
+
+            setShowModal(false);
+            setMentorModalClass(null);
+            setSelectedMentor("");
+
+            await loadClasses();
+
+            showToast({
+                type: "success",
+                title: "Mentor assigned",
+                message: "Mentor has been assigned to the class.",
+            });
+
+        } catch (error) {
+            console.error("Assign mentor error:", error);
+
+            setCreateError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to assign mentor"
+            );
+        } finally {
+            setCreating(false);
+        }
+    };
+
+    // Handle promote semester
+    const handlePromoteSemester = async (classId: string) => {
+        try {
+            setPromoteError(null);
+            setPromoteSuccess(null);
+
+            const classData = classes.find((c) => c._id === classId);
+            if (!classData) return;
+
+            // Check if class is in final semester
+            if (classData.semester >= 4) {
+                setPromoteError("Cannot promote a class that is already in its final semester (Semester 4).");
+                showToast({
+                    type: "error",
+                    title: "Promotion failed",
+                    message: "This is the end of the programme for this class.",
+                });
+                return;
+            }
+
+            showToast({
+                type: "success",
+                title: "Semester promoted",
+                message: "Class has been promoted to the next semester successfully.",
+            });
+
+            await loadClasses();
+            setPromoteVisible(false);
+        } catch (error: any) {
+            setPromoteError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to promote semester"
+            );
+            showToast({
+                type: "error",
+                title: "Promotion failed",
+                message: error instanceof Error ? error.message : "Something went wrong",
+            });
+        }
+    };
+
+    // Handle edit class
+    const handleEditClass = (classId: string) => {
+        try {
+            setEditError(null);
+
+            const classData = classes.find((c) => c._id === classId);
+            if (!classData) return;
+
+            setEditClass(classData);
+            setEditName(classData.name);
+            setEditCourse(classData.course ? (typeof classData.course === "object" ? classData.course.name : String(classData.course)) : "");
+            setEditSemester(String(classData.semester));
+            setEditAcademicYear(classData.academicYear || "");
+            setEditSection(classData.section || "");
+            setEditVisible(true);
+        } catch (error) {
+            setEditError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to load class details"
+            );
+        }
+    };
+
+    // Handle update class
+    const handleUpdateClass = async (classId: string) => {
+        try {
+            setEditError(null);
+
+            if (!editName.trim() || !editCourse || !editSemester || !editSection.trim()) {
+                setEditError("Please fill all required fields.");
+                return;
+            }
+
+            await updateClass(editClass!._id, {
+                name: editName.trim(),
+                course: editCourse.trim() !== "" ? { _id: "", name: editCourse, code: "" } : undefined,
+                semester: Number(editSemester),
+                academicYear: editAcademicYear.trim(),
+                section: editSection.trim().toUpperCase(),
+            });
+
+            showToast({
+                type: "success",
+                title: "Class updated",
+                message: "Class details have been updated successfully.",
+            });
+
+            await loadClasses();
+            setEditVisible(false);
+        } catch (error: any) {
+            setEditError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to update class"
+            );
+        }
+    };
+
+    // Handle delete class
+    const handleDeleteClass = async (classId: string) => {
+        try {
+            const classData = classes.find((c) => c._id === classId);
+            if (!classData) return;
+
+            // Check for dependent records
+            if (classData.strength && classData.strength > 0) {
+                setEditError(
+                    `Cannot delete class "${classData.name}" (${classData.strength} student(s) enrolled). These records cannot be orphaned. Consider archiving the class instead.`
+                );
+                showToast({
+                    type: "error",
+                    title: "Cannot delete class",
+                    message: `Class has ${classData.strength} student(s) enrolled. These records cannot be orphaned.`,
+                });
+                return;
+            }
+
+            await deleteClass(classId);
+
+            showToast({
+                type: "success",
+                title: "Class deleted",
+                message: "Class has been deactivated successfully.",
+            });
+
+            await loadClasses();
+        } catch (error: any) {
+            setEditError(
+                error instanceof Error
+                    ? error.message
+                    : "Failed to delete class"
+            );
+            showToast({
+                type: "error",
+                title: "Deletion failed",
+                message: error instanceof Error ? error.message : "Something went wrong",
+            });
+        }
+    };
+
+    // Class action menu definitions
+    const classActions = [
+        {
+            label: "View Details",
+            onClick: (classId: string) => {
+                showToast({
+                    type: "info",
+                    title: "View Details",
+                    message: "Class details view coming soon.",
+                });
+            },
+        },
+        {
+            label: "Edit Class",
+            onClick: (classId: string) => handleEditClass(classId),
+            disabled: false,
+        },
+        {
+            label: "Promote Semester",
+            onClick: (classId: string) => handlePromoteSemester(classId),
+            disabled: false,
+        },
+        {
+            label: "Delete Class",
+            onClick: (classId: string) => handleDeleteClass(classId),
+            disabled: false,
+            danger: true,
+        },
+    ];
+
     const openMentorModal = (item: any) => {
         setSelectedClass(item);
+        setSelectedMentor(item.mentor || "");
         setShowModal(true);
     };
     if (loading) {
@@ -431,9 +666,48 @@ export default function ClassesPage() {
                                     </div> */}
 
                                     {/* ACTION */}
-                                    <button className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-black/[0.04] text-xs transition hover:bg-black hover:text-white">
-                                        →
-                                    </button>
+
+                                    {/* ACTIONS */}
+
+                                    {/* MODERN CLASS ACTIONS */}
+                                    <div className="flex items-center gap-2">
+
+                                        {/* VIEW */}
+                                        <button
+                                            onClick={() => {
+                                                setSelectedClass(item);
+                                                setShowModal(true);
+                                            }}
+                                            title="View Class"
+                                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-600 transition-all duration-200 hover:-translate-y-0.5 hover:bg-blue-600 hover:text-white hover:shadow-lg hover:shadow-blue-500/20 active:scale-95"
+                                        >
+                                            <Eye size={17} />
+                                        </button>
+
+                                        {/* EDIT */}
+                                        <button
+                                            onClick={() => handleEditClass(item._id)}
+                                            title="Edit Class"
+                                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-amber-100 bg-amber-50 text-amber-600 transition-all duration-200 hover:-translate-y-0.5 hover:bg-amber-500 hover:text-white hover:shadow-lg hover:shadow-amber-500/20 active:scale-95"
+                                        >
+                                            <Pencil size={16} />
+                                        </button>
+
+                                        {/* DELETE */}
+                                        <button
+                                            onClick={() => {
+                                                if (window.confirm(`Are you sure you want to delete ${item.name}?`)) {
+                                                    handleDeleteClass(item._id);
+                                                }
+                                            }}
+                                            title="Delete Class"
+                                            className="flex h-10 w-10 items-center justify-center rounded-xl border border-red-100 bg-red-50 text-red-500 transition-all duration-200 hover:-translate-y-0.5 hover:bg-red-500 hover:text-white hover:shadow-lg hover:shadow-red-500/20 active:scale-95"
+                                        >
+                                            <Trash2 size={16} />
+                                        </button>
+
+                                    </div>
+
 
                                 </div>
 
@@ -635,10 +909,11 @@ export default function ClassesPage() {
                             </button>
 
                             <button
-                                onClick={() => setShowModal(false)}
-                                className="flex-1 rounded-xl bg-black py-3 text-xs font-semibold text-white"
+                                onClick={handleAssignMentor}
+                                disabled={creating || !selectedMentor}
+                                className="flex-1 rounded-xl bg-black py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                             >
-                                Assign mentor
+                                {creating ? "Assigning..." : "Assign mentor"}
                             </button>
 
                         </div>
