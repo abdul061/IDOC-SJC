@@ -1,0 +1,19 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /login/
+Disallow: /signup/
+Disallow: /temp/
+
+# Allow search engines to index the site
+Sitemap: https://sjctnc-student-erp.com/sitemap.xml
+
+# Googlebot specific
+User-agent: Googlebot
+Allow: /
+Crawl-delay: 10
+
+# Bingbot specific
+User-agent: Bingbot
+Allow: /
+Crawl-delay: 10
