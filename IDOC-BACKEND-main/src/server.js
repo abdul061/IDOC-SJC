@@ -29,7 +29,7 @@ const app = express();
 // CORS configuration - allow Vercel domains
 app.use(
   cors({
-    origin: process.env.NODE_ENV === "production" ? "*" : "http://localhost:3000",
+    origin: "*",
     credentials: true,
   })
 );
