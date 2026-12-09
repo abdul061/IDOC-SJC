@@ -7,7 +7,7 @@ const {
 const {
   analyzeExtractedSyllabus,
 } = require("../controllers/syllabusAI.controller");
-const {authenticateUser} = require('../middleware/auth.middleware')
+const authenticateUser = require("../middleware/auth.middleware");
 const {
   validateSyllabus,
   saveSyllabus,

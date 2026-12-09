@@ -85,6 +85,7 @@ export default function SavedPlansPage() {
   const [plans, setPlans] = useState<TeachingPlan[]>([]);
   const aiCount = plans.length;
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
 
@@ -111,6 +112,7 @@ export default function SavedPlansPage() {
     async function loadPlans() {
       try {
         setLoading(true);
+        setError(null);
 
         const data = await getMyTeachingPlans();
 
@@ -119,6 +121,9 @@ export default function SavedPlansPage() {
         console.error(
           "Failed to load teaching plans:",
           error
+        );
+        setError(
+          error instanceof Error ? error.message : "Failed to load teaching plans"
         );
       } finally {
         setLoading(false);
@@ -139,8 +144,8 @@ export default function SavedPlansPage() {
 
       return (
         subjectName.toLowerCase().includes(query) ||
-        plan.topic.toLowerCase().includes(query) ||
-        plan.subtopic.toLowerCase().includes(query)
+        (plan.topic || "").toLowerCase().includes(query) ||
+        (plan.subtopic || "").toLowerCase().includes(query)
       );
     });
   }, [plans, search]);
@@ -192,6 +197,13 @@ export default function SavedPlansPage() {
         </div>
 
       </header>
+      {error && (
+        <div className="mx-auto max-w-[1400px] px-5 pt-6 md:px-10">
+          <div className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-600 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-400">
+            {error}
+          </div>
+        </div>
+      )}
 
       <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-10">
 

@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const SubjectAssignment = require("../models/subjectAssignment.model");
 const Subject = require("../models/Subject");
 const User = require("../models/User");
@@ -123,6 +124,7 @@ const deleteAssignment = async (req, res) => {
   try {
     if (!["hod", "admin"].includes(req.user.role)) return res.status(403).json({ success: false, message: "Only HOD or admin can manage staff assignments" });
     const { id } = req.params;
+    if (!ensureValidObjectId(id, res, "assignment ID")) return;
 
     const assignment =
       await SubjectAssignment.findById(id);

@@ -52,14 +52,14 @@ export default function WorkingDaysPage() {
   const selectCalendar = (calendar: AcademicCalendar) => {
     setSelectedCalendar(calendar);
     setWorkingDays((calendar.workingWeekdays || [1, 2, 3, 4, 5]) as WorkingDay[]);
-    setAcademicYear(calendar.academicYear);
-    setSemesterStart(calendar.semesterStart.split("T")[0]);
-    setSemesterEnd(calendar.semesterEnd.split("T")[0]);
+    setAcademicYear(calendar.academicYear || "");
+    setSemesterStart(calendar.semesterStart ? calendar.semesterStart.split("T")[0] : "");
+    setSemesterEnd(calendar.semesterEnd ? calendar.semesterEnd.split("T")[0] : "");
   };
 
   const toggleWorkingDay = (day: WorkingDay) => {
     setWorkingDays((prev) =>
-      prev.includes(day) ? prev.filter((d) => d !== d) : [...prev, day].sort((a, b) => a - b)
+      prev.includes(day) ? prev.filter((d) => d !== day) : [...prev, day].sort((a, b) => a - b)
     );
   };
 

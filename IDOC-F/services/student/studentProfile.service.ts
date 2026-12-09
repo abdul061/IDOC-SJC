@@ -32,7 +32,7 @@ export interface StudentProfile {
 }
 export async function getStudentSubjects() {
   const response = await apiClient(
-    "/api/student/subjects",
+    "/api/subjects",
     {
       method: "GET",
     }

@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useCallback } from "react";
 import { useToast } from "@/components/toast/ToastContext";
+import { apiClient } from "@/lib/apiClient";
 import {
   calendarService,
   Timetable,
@@ -37,14 +38,15 @@ export default function TimetablePage() {
 
   const loadReferenceData = useCallback(async () => {
     try {
+      setLoading(true);
       const [classesData, subjectsData, staffData] = await Promise.all([
-        fetch("/api/classes").then((r) => r.json()),
-        fetch("/api/subjects").then((r) => r.json()),
-        fetch("/api/staff").then((r) => r.json()),
+        apiClient("/api/classes"),
+        apiClient("/api/subjects"),
+        apiClient("/api/staff"),
       ]);
-      setClasses(classesData.classes || classesData || []);
-      setSubjects(subjectsData.subjects || subjectsData || []);
-      setStaff(staffData || []);
+      setClasses(classesData.classes || classesData.data?.classes || []);
+      setSubjects(subjectsData.subjects || subjectsData.data?.subjects || []);
+      setStaff(staffData.staff || staffData.users || []);
     } catch (error) {
       console.error("Failed to load reference data:", error);
       showToast({
@@ -52,6 +54,8 @@ export default function TimetablePage() {
         title: "Failed to load reference data",
         message: error instanceof Error ? error.message : "Unknown error",
       });
+    } finally {
+      setLoading(false);
     }
   }, [showToast]);
 
@@ -83,7 +87,6 @@ export default function TimetablePage() {
     setSelectedClassId(id);
     setGrid(new Map());
     setTimetable(null);
-    loadTimetable();
   };
 
   const handleCellClick = (

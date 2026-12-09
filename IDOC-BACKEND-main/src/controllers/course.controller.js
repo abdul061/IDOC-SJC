@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const Course = require("../models/Course");
 const departments = require("../services/departmentAccess.service");
 
@@ -77,6 +78,7 @@ const getCourses = async (req, res) => {
 
 const getCourseById = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "course ID")) return;
     const course = await Course.findById(req.params.id);
 
     if (!course) {
@@ -104,6 +106,7 @@ const getCourseById = async (req, res) => {
 
 const updateCourse = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "course ID")) return;
     if (req.user.role === "hod" && !(await departments.hasDepartment(req.user, req.params.id))) return res.status(403).json({ success: false, message: "Department is outside your HOD assignment" });
     const course = await Course.findByIdAndUpdate(
       req.params.id,
@@ -139,6 +142,7 @@ const updateCourse = async (req, res) => {
 
 const deleteCourse = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "course ID")) return;
     if (req.user.role === "hod" && !(await departments.hasDepartment(req.user, req.params.id))) return res.status(403).json({ success: false, message: "Department is outside your HOD assignment" });
     const course = await Course.findByIdAndUpdate(
       req.params.id,

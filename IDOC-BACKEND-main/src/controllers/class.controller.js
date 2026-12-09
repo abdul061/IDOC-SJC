@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const Class = require("../models/Class");
 const departments = require("../services/departmentAccess.service");
 
@@ -94,6 +95,7 @@ const getClasses = async (req, res) => {
 
 const getClassById = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "class ID")) return;
     const classData = await Class.findById(req.params.id).populate(
       "course",
       "name code"
@@ -124,6 +126,7 @@ const getClassById = async (req, res) => {
 
 const updateClass = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "class ID")) return;
     const existing = await Class.findById(req.params.id);
     if (!existing) return res.status(404).json({ success: false, message: "Class not found" });
     if (req.user.role === "hod" && (!(await departments.hasDepartment(req.user, existing.course)) || (req.body.course && !(await departments.hasDepartment(req.user, req.body.course))))) return res.status(403).json({ success: false, message: "Class is outside your HOD assignment" });
@@ -155,6 +158,7 @@ const updateClass = async (req, res) => {
 
 const deleteClass = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "class ID")) return;
     const classData = await Class.findById(req.params.id);
 
     if (!classData) {

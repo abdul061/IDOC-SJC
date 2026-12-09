@@ -1,6 +1,4 @@
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL ||
-  "http://localhost:5000";
+import { apiClient } from "@/lib/apiClient";
 
 export interface AssignedSubject {
   _id: string;
@@ -39,26 +37,13 @@ export interface StaffAssignment {
 }
 
 export async function getMyAssignments(): Promise<StaffAssignment[]> {
-  const token = localStorage.getItem("accessToken");
+  const data = await apiClient("/api/subject-assignments/my", {
+    method: "GET",
+    cache: "no-store",
+  });
 
-  const response = await fetch(
-    `${API_URL}/api/subject-assignments/my`,
-    {
-      method: "GET",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      cache: "no-store",
-    }
-  );
-
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.message || "Failed to fetch assignments"
-    );
+  if (!data?.success) {
+    throw new Error(data?.message || "Failed to fetch assignments");
   }
 
   return data.assignments || [];

@@ -1,3 +1,5 @@
+import { apiClient } from "@/lib/apiClient";
+
 export interface Staff {
   _id: string;
   name: string;
@@ -13,53 +15,29 @@ export interface CreateStaffPayload {
   password?: string;
 }
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
-
 export async function getStaff(): Promise<Staff[]> {
-  const response = await fetch(
-    `${API_URL}/api/staff/`,
-    {
-      method: "GET",
-      credentials: "include",
-    }
-  );
+  const data = await apiClient("/api/staff", {
+    method: "GET",
+  });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.message || "Failed to fetch staff"
-    );
+  if (!data?.success) {
+    throw new Error(data?.message || "Failed to fetch staff");
   }
 
-  return data.staff || data.users || data;
+  return data.staff || data.users || [];
 }
 
-export async function createStaff(
-  payload: CreateStaffPayload
-) {
-  const response = await fetch(
-    `${API_URL}/api/auth/register`,
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      credentials: "include",
-      body: JSON.stringify({
-        ...payload,
-        role: "STAFF",
-      }),
-    }
-  );
+export async function createStaff(payload: CreateStaffPayload) {
+  const data = await apiClient("/api/auth/register", {
+    method: "POST",
+    body: JSON.stringify({
+      ...payload,
+      role: "STAFF",
+    }),
+  });
 
-  const data = await response.json();
-
-  if (!response.ok) {
-    throw new Error(
-      data.message || "Failed to create staff"
-    );
+  if (!data?.success) {
+    throw new Error(data?.message || "Failed to create staff");
   }
 
   return data;

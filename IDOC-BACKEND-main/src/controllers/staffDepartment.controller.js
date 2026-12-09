@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const StaffDepartment = require("../models/StaffDepartment");
 const User = require("../models/User");
 const Course = require("../models/Course");
@@ -23,6 +24,7 @@ exports.create = async (req, res) => {
 };
 exports.remove = async (req, res) => {
   if (req.user.role !== "admin") return res.status(403).json({ success: false, message: "Only admin can change staff department authorization" });
+  if (!ensureValidObjectId(req.params.id, res, "assignment ID")) return;
   const result = await StaffDepartment.findByIdAndDelete(req.params.id);
   return result ? res.json({ success: true }) : res.status(404).json({ success: false, message: "Assignment not found" });
 };

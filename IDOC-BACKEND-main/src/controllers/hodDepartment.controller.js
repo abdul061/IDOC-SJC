@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const HODDepartment = require("../models/HODDepartment");
 const User = require("../models/User");
 const Course = require("../models/Course");
@@ -19,6 +20,7 @@ exports.create = async (req, res) => {
 };
 exports.remove = async (req, res) => {
   if (req.user.role !== "admin") return res.status(403).json({ success: false, message: "Only an administrator can remove HOD departments" });
+  if (!ensureValidObjectId(req.params.id, res, "assignment ID")) return;
   const result = await HODDepartment.findByIdAndDelete(req.params.id);
   return result ? res.json({ success: true }) : res.status(404).json({ success: false, message: "Assignment not found" });
 };

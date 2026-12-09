@@ -1,9 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useToast } from "@/components/toast/ToastContext";
 import { apiClient } from "@/lib/apiClient";
 import { calendarService } from "@/services/calendar.service";
+import { getMyAssignments } from "@/services/staff/subjectAssignment.service";
 
 const WEEKDAYS: { value: number; label: string }[] = [
   { value: 1, label: "Monday" },
@@ -16,7 +17,7 @@ const WEEKDAYS: { value: number; label: string }[] = [
 const getEntriesForDay = (entries: any[], weekday: number) =>
   entries
     .filter((e: any) => e.weekday === weekday)
-    .sort((a: any, b: any) => a.startTime.localeCompare(b.startTime));
+    .sort((a: any, b: any) => (a.startTime || "").localeCompare(b.startTime || ""));
 
 export default function StaffTimetablePage() {
   const { showToast } = useToast();
@@ -28,25 +29,25 @@ export default function StaffTimetablePage() {
   }>>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadStaffTimetables = async () => {
+  const loadStaffTimetables = useCallback(async () => {
     try {
       setLoading(true);
-      const assignments = await apiClient("/api/staff/subjects");
+      const assignments = await getMyAssignments();
       const classIds = new Set<string>();
       const classNames: Record<string, { name: string; section: string }> = {};
 
       try {
         const classesData = await apiClient("/api/classes");
-        const classesList = classesData.classes || classesData || [];
+        const classesList = classesData.classes || [];
         classesList.forEach((c: any) => {
           classNames[c._id] = { name: c.name, section: c.section || "" };
         });
       } catch {}
 
-      const subjects = assignments.subjects || assignments || [];
-      subjects.forEach((s: any) => {
-        if (s.class) classIds.add(s.class);
-        if (s.classId) classIds.add(s.classId);
+      assignments.forEach((assignment: any) => {
+        const subj = assignment?.subject;
+        const cid = typeof subj?.class === "object" ? subj?.class?._id : subj?.class;
+        if (cid) classIds.add(cid);
       });
 
       const timetablePromises = Array.from(classIds).map(async (classId) => {
@@ -76,11 +77,11 @@ export default function StaffTimetablePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [showToast]);
 
   useEffect(() => {
     loadStaffTimetables();
-  }, [showToast]);
+  }, [loadStaffTimetables]);
 
   if (loading) {
     return (

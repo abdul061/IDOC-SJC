@@ -1,3 +1,5 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
+const subjectPermission = require("../services/subjectPermission.service");
 const Topic = require("../models/Topic");
 const Subject = require("../models/Subject");
 const Content = require("../models/Content");
@@ -140,6 +142,20 @@ const generateTopicExplanation = async (req, res) => {
         success: false,
         message:
           "Subject, main topic and subtopic are required",
+      });
+    }
+
+    if (!ensureValidObjectId(subjectId, res, "subject ID")) {
+      return;
+    }
+
+    if (
+      req.user?.role === "student" &&
+      !(await subjectPermission.canViewSubject(req.user, subjectId))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this subject",
       });
     }
 

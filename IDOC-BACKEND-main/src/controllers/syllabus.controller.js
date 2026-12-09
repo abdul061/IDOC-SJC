@@ -14,17 +14,16 @@ const {
   repairSyllabusStructure,
 } = require("../services/syllabus/syllabusRepair.service");
 const Syllabus = require("../models/Syllabus");
+const Subject = require("../models/Subject");
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 
 
 const getSyllabusBySubject = async (req, res) => {
   try {
     const { subjectId } = req.params;
 
-    if (!subjectId) {
-      return res.status(400).json({
-        success: false,
-        message: "Subject ID is required",
-      });
+    if (!ensureValidObjectId(subjectId, res, "subject ID")) {
+      return;
     }
 
     const syllabus = await Syllabus.findOne({
@@ -62,11 +61,8 @@ const saveSyllabus = async (req, res) => {
       originalFileName,
     } = req.body;
 
-    if (!subjectId) {
-      return res.status(400).json({
-        success: false,
-        message: "Subject is required",
-      });
+    if (!ensureValidObjectId(subjectId, res, "subject ID")) {
+      return;
     }
 
     if (

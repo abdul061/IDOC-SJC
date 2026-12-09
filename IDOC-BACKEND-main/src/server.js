@@ -29,12 +29,43 @@ const app = express();
 // CORS configuration - allow Vercel domains
 app.use(
   cors({
-    origin: "https://idoc-sjc-1.onrender.com",
+    origin: "https://idoc-sjc.onrender.com",
     credentials: true,
   })
 );
 
 app.use(express.json());
+app.use(cookieParser());
+
+// Normalize /api JSON responses to always include { success, data, error } while preserving legacy keys
+app.use("/api", (req, res, next) => {
+  const originalJson = res.json.bind(res);
+  res.json = (body) => {
+    if (body && typeof body === "object" && !Array.isArray(body) && !Buffer.isBuffer(body)) {
+      const success = typeof body.success === "boolean" ? body.success : res.statusCode < 400;
+      const error = success ? null : body.error || body.message || "Request failed";
+      const payloadEntries = Object.entries(body).filter(
+        ([key]) => !["success", "data", "error", "message"].includes(key)
+      );
+      const inferredData =
+        body.data !== undefined
+          ? body.data
+          : payloadEntries.length > 0
+            ? Object.fromEntries(payloadEntries)
+            : null;
+
+      return originalJson({
+        ...body,
+        success,
+        data: inferredData,
+        error,
+        ...(error && !body.message ? { message: error } : {}),
+      });
+    }
+    return originalJson(body);
+  };
+  next();
+});
 app.get("/", (req, res) => {
   res.json({
     success: true,
@@ -79,6 +110,49 @@ app.use("/api/staff-departments", require("./routes/staffDepartment.routes"));
 
 const studentNotesRoutes = require("./routes/studentNotes.routes");
 app.use("/api/students", studentNotesRoutes);
+
+// Standardized 404 handler for unmatched API routes
+app.use("/api", (req, res) => {
+  res.status(404).json({
+    success: false,
+    data: null,
+    error: `API endpoint not found: ${req.method} ${req.originalUrl}`,
+    message: `API endpoint not found: ${req.method} ${req.originalUrl}`,
+  });
+});
+
+// Global error handler ensuring JSON responses instead of HTML stack traces
+app.use((err, _req, res, _next) => {
+  console.error("Unhandled API error:", err);
+
+  if (err?.name === "CastError") {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      error: "Invalid resource ID format",
+      message: "Invalid resource ID format",
+    });
+  }
+
+  if (err?.name === "ValidationError") {
+    return res.status(400).json({
+      success: false,
+      data: null,
+      error: err.message || "Validation failed",
+      message: err.message || "Validation failed",
+    });
+  }
+
+  const status = err?.status || err?.statusCode || 500;
+  const message = err?.message || "Internal server error";
+
+  return res.status(status).json({
+    success: false,
+    data: null,
+    error: message,
+    message,
+  });
+});
 
 // Export the app for Vercel serverless functions
 module.exports = app;

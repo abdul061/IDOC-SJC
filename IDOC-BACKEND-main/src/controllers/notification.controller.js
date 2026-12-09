@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const Notification = require("../models/Notification");
 const NotificationRead = require("../models/NotificationRead");
 const StudentProfile = require("../models/StudentProfile");
@@ -27,6 +28,7 @@ exports.list = async (req, res) => {
 
 exports.markRead = async (req, res) => {
   if (req.user.role !== "student") return res.status(403).json({ success: false, message: "Student account required" });
+  if (!ensureValidObjectId(req.params.id, res, "notification ID")) return;
   const notification = await Notification.findById(req.params.id).lean();
   if (!notification) return res.status(404).json({ success: false, message: "Notification not found" });
   const profile = await StudentProfile.findOne({ student: idOf(req) }).lean();

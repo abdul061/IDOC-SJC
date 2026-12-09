@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const Topic = require("../models/Topic");
 
 const createTopic = async (req, res) => {
@@ -90,6 +91,7 @@ const getTopics = async (req, res) => {
 
 const getTopicById = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "topic ID")) return;
     const topic = await Topic.findById(req.params.id).populate(
       "subject",
       "name code class year semester"
@@ -119,6 +121,7 @@ const getTopicById = async (req, res) => {
 
 const updateTopic = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "topic ID")) return;
     const topic = await Topic.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -156,6 +159,7 @@ const updateTopic = async (req, res) => {
 
 const deleteTopic = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "topic ID")) return;
     const topic = await Topic.findByIdAndUpdate(
       req.params.id,
       {

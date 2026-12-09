@@ -1,48 +1,39 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
+const mongoose = require("mongoose");
 const Subject = require("../models/Subject");
 const Syllabus = require("../models/Syllabus");
 const StudentProfile = require("../models/StudentProfile");
 const Class = require("../models/Class");
 const departments = require("../services/departmentAccess.service");
+const subjectPermission = require("../services/subjectPermission.service");
+
+const CLASS_POPULATE = {
+  path: "class",
+  select: "name year semester academicYear course",
+  populate: {
+    path: "course",
+    select: "name code",
+  },
+};
 
 const getStudentSubjectDetails = async (req, res) => {
   try {
-    const studentId = req.user.id;
+    const userId = req.user.id || req.user._id;
     const { subjectId } = req.params;
 
-    console.log("========== STUDENT SUBJECT ==========");
-    console.log("studentId:", studentId);
-    console.log("subjectId:", subjectId);
-
-    // Get student's academic profile
-    const profile = await StudentProfile.findOne({
-      student: studentId,
-    }).lean();
-
-    console.log("PROFILE:", profile);
-
-    if (!profile) {
-      return res.status(404).json({
+    if (!mongoose.Types.ObjectId.isValid(subjectId)) {
+      return res.status(400).json({
         success: false,
-        message: "Student profile not found",
+        message: "Invalid subject ID",
       });
     }
 
-    // Make sure this subject belongs to the student's
-    // class + year + semester
     const subject = await Subject.findOne({
       _id: subjectId,
-      class: profile.class,
-      year: profile.year,
-      semester: profile.semester,
       isActive: true,
     })
-      .populate(
-        "class",
-        "name year semester academicYear"
-      )
+      .populate(CLASS_POPULATE)
       .lean();
-
-    console.log("SUBJECT:", subject);
 
     if (!subject) {
       return res.status(404).json({
@@ -51,13 +42,40 @@ const getStudentSubjectDetails = async (req, res) => {
       });
     }
 
+    if (req.user.role === "student") {
+      const { profile, classIds } =
+        await subjectPermission.getStudentAccessibleClassIds(userId);
+
+      if (!profile) {
+        return res.status(404).json({
+          success: false,
+          message: "Student profile not found",
+        });
+      }
+
+      const subjectClassId = subject.class?._id || subject.class;
+      const hasAccess = classIds.some(
+        (id) => String(id) === String(subjectClassId)
+      );
+
+      if (!hasAccess) {
+        return res.status(403).json({
+          success: false,
+          message: "This subject does not belong to your class or course",
+        });
+      }
+    } else if (!(await subjectPermission.canManageSubject(req.user, subjectId))) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this subject",
+      });
+    }
+
     // Get approved syllabus
     const syllabus = await Syllabus.findOne({
       subject: subjectId,
       status: "approved",
     }).lean();
-
-    console.log("SYLLABUS:", syllabus);
 
     return res.status(200).json({
       success: true,
@@ -152,7 +170,28 @@ const getSubjects = async (req, res) => {
     if (classId) {
       filter.class = classId;
     }
-    if (req.user.role === "hod") {
+    if (req.user.role === "student") {
+      const { profile, classIds } =
+        await subjectPermission.getStudentAccessibleClassIds(req.user.id || req.user._id);
+
+      if (!profile || classIds.length === 0) {
+        return res.status(200).json({
+          success: true,
+          subjects: [],
+        });
+      }
+
+      if (classId && !classIds.some((id) => String(id) === String(classId))) {
+        return res.status(403).json({
+          success: false,
+          message: "Class is outside your course",
+        });
+      }
+
+      if (!classId) {
+        filter.class = { $in: classIds };
+      }
+    } else if (req.user.role === "hod") {
       const allowed = await departments.departmentsFor(req.user);
       const allowedClasses = await Class.find({ course: { $in: allowed } }).distinct("_id");
       if (classId && !allowedClasses.some(id => String(id) === String(classId))) return res.status(403).json({ success: false, message: "Class is outside your HOD assignment" });
@@ -174,7 +213,7 @@ const getSubjects = async (req, res) => {
     }
 
     const subjects = await Subject.find(filter)
-      .populate("class", "name year semester academicYear")
+      .populate(CLASS_POPULATE)
       .sort({
         year: 1,
         semester: 1,
@@ -198,9 +237,9 @@ const getSubjects = async (req, res) => {
 
 const getSubjectById = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "subject ID")) return;
     const subject = await Subject.findById(req.params.id).populate(
-      "class",
-      "name year semester academicYear"
+      CLASS_POPULATE
     );
 
     if (!subject) {
@@ -210,6 +249,8 @@ const getSubjectById = async (req, res) => {
       });
     }
     if (req.user.role === "hod" && !(await departments.classIsInDepartment(req.user, subject.class))) return res.status(403).json({ success: false, message: "Subject is outside your HOD assignment" });
+    if (req.user.role === "student" && !(await subjectPermission.canViewSubject(req.user, subject._id))) return res.status(403).json({ success: false, message: "Subject is outside your class or course" });
+    if (req.user.role === "staff" && !(await subjectPermission.canManageSubject(req.user, subject._id))) return res.status(403).json({ success: false, message: "Subject is not assigned to you" });
 
     return res.status(200).json({
       success: true,
@@ -228,19 +269,13 @@ const getSubjectById = async (req, res) => {
 
 const updateSubject = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "subject ID")) return;
     const subject = await Subject.findById(req.params.id);
     if (!subject) return res.status(404).json({ success: false, message: "Subject not found" });
     if (req.user.role === "hod" && (!(await departments.classIsInDepartment(req.user, subject.class)) || (req.body.class && !(await departments.classIsInDepartment(req.user, req.body.class))))) return res.status(403).json({ success: false, message: "Subject is outside your HOD assignment" });
     Object.assign(subject, req.body);
     await subject.save();
     await subject.populate("class", "name year semester academicYear");
-
-    if (!subject) {
-      return res.status(404).json({
-        success: false,
-        message: "Subject not found",
-      });
-    }
 
     return res.status(200).json({
       success: true,
@@ -260,6 +295,7 @@ const updateSubject = async (req, res) => {
 
 const deleteSubject = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "subject ID")) return;
     const subject = await Subject.findById(req.params.id);
 
     if (!subject) {

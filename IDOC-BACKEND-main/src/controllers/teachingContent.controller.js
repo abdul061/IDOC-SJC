@@ -1,3 +1,6 @@
+
+const { ensureValidObjectId } = require("../utils/validateObjectId");
+const subjectPermission = require("../services/subjectPermission.service");
 const TeachingNote = require("../models/teachingNote.model");
 const Subject = require("../models/Subject");
 const Syllabus = require("../models/Syllabus");
@@ -549,10 +552,14 @@ const getStudentTeachingContent = async (req, res) => {
   try {
     const { subjectId } = req.query;
 
-    if (!subjectId) {
-      return res.status(400).json({
+    if (!ensureValidObjectId(subjectId, res, "subject ID")) {
+      return;
+    }
+
+    if (req.user?.role === "student" && !(await subjectPermission.canViewSubject(req.user, subjectId))) {
+      return res.status(403).json({
         success: false,
-        message: "Subject ID is required",
+        message: "You do not have access to this subject",
       });
     }
 
@@ -589,6 +596,7 @@ const getStudentTeachingContent = async (req, res) => {
 const downloadTeachingNote = async (req, res) => {
   try {
     const { id } = req.params;
+    if (!ensureValidObjectId(id, res, "teaching note ID")) return;
 
     console.log("DOWNLOAD REQUEST ID:", id);
 
@@ -599,6 +607,16 @@ const downloadTeachingNote = async (req, res) => {
       return res.status(404).json({
         success: false,
         message: "Teaching note not found",
+      });
+    }
+
+    if (
+      note.subject &&
+      !(await subjectPermission.canViewSubject(req.user, note.subject))
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: "You do not have access to this teaching note",
       });
     }
 

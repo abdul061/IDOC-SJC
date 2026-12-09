@@ -152,9 +152,8 @@ export async function apiClient(
     );
 
     throw new Error(
-      !isBlob &&
-      data?.message
-        ? data.message
+      !isBlob && (data?.error || data?.message)
+        ? data.error || data.message
         : `API request failed (${response.status})`
     );
   }

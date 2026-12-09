@@ -1,3 +1,4 @@
+const { ensureValidObjectId } = require("../utils/validateObjectId");
 const Content = require("../models/Content");
 
 const createContent = async (req, res) => {
@@ -90,6 +91,7 @@ const getContent = async (req, res) => {
 
 const getContentById = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "content ID")) return;
     const content = await Content.findOne({
       _id: req.params.id,
       isActive: true,
@@ -132,6 +134,7 @@ const getContentById = async (req, res) => {
 
 const updateContent = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "content ID")) return;
     const content = await Content.findByIdAndUpdate(
       req.params.id,
       req.body,
@@ -166,6 +169,7 @@ const updateContent = async (req, res) => {
 
 const publishContent = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "content ID")) return;
     const content = await Content.findByIdAndUpdate(
       req.params.id,
       {
@@ -201,6 +205,7 @@ const publishContent = async (req, res) => {
 
 const deleteContent = async (req, res) => {
   try {
+    if (!ensureValidObjectId(req.params.id, res, "content ID")) return;
     const content = await Content.findByIdAndUpdate(
       req.params.id,
       {

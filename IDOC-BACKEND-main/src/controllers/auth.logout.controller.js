@@ -2,7 +2,7 @@ const User = require("../models/User");
 
 const logoutUser = async (req, res) => {
   try {
-    const refreshToken = req.cookies.refreshToken;
+    const refreshToken = req.cookies?.refreshToken;
 
     if (refreshToken) {
       await User.findOneAndUpdate(

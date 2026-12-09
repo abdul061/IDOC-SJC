@@ -1,6 +1,9 @@
 const mongoose = require("mongoose");
 
 const TopicProgress = require("../models/TopicProgress");
+const Topic = require("../models/Topic");
+const Subject = require("../models/Subject");
+const StudentProgress = require("../models/StudentProgress");
 
 // GET /api/student/progress
 const getStudentProgress = async (req, res) => {

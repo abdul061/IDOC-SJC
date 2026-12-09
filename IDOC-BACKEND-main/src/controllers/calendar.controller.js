@@ -33,7 +33,7 @@ exports.listCalendars = async (req, res) => {
   let filter = {};
   if (req.user.role === "student") {
     const profile = await StudentProfile.findOne({ student: idOf(req) }).populate("class", "course").lean();
-    if (!profile) return res.json({ success: true, calendars: [] });
+    if (!profile?.class?.course) return res.json({ success: true, calendars: [] });
     filter = { published: true, department: profile.class.course };
   } else if (req.user.role === "hod") {
     filter = { department: { $in: await departmentAccess.departmentsFor(req.user) } };
@@ -89,7 +89,7 @@ exports.listExceptions = async (req, res) => {
   if (req.user.role === "student") {
     const profile = await StudentProfile.findOne({ student: idOf(req) }).populate("class", "course").lean();
     query.published = true;
-    if (!profile) return res.json({ success: true, exceptions: [] });
+    if (!profile?.class?.course) return res.json({ success: true, exceptions: [] });
     query.$or = [{ section: null }, { section: String(profile.section || "").toUpperCase() }];
     const calendars = await AcademicCalendar.find({ $or: [{ department: profile.class.course }, { department: null }] }).distinct("_id");
     if (req.query.calendarId && !calendars.some(id => String(id) === String(req.query.calendarId))) return res.status(403).json({ success: false, message: "Calendar is not available to your class" });
@@ -167,7 +167,7 @@ exports.dayStatus = async (req, res) => {
     let profile = null; let departmentScope = {};
     if (req.user.role === "student") {
       profile = await StudentProfile.findOne({ student: idOf(req) }).populate("class", "course").lean();
-      if (!profile) return res.json({ success: true, date, isWorkingDay: false, reason: "Student class enrollment is missing" });
+      if (!profile?.class?.course) return res.json({ success: true, date, isWorkingDay: false, reason: "Student class enrollment is missing" });
       departmentScope = { $or: [{ department: profile.class.course }, { department: null }] };
     } else if (req.user.role === "hod") departmentScope = { department: { $in: await departmentAccess.departmentsFor(req.user) } };
     else if (req.query.departmentId) departmentScope = { department: req.query.departmentId };

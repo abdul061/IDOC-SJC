@@ -730,9 +730,12 @@ const groupedSubjects = filteredSubjects.reduce(
 
                       {groupSubjects.map((subject, index) => {
 
-                        const progress = Math.round(
-                          (subject.completed / subject.topics) * 100
-                        );
+                        const totalTopics = subject.topics ?? 0;
+                        const completedTopics = subject.completed ?? 0;
+                        const progress =
+                          totalTopics > 0
+                            ? Math.round((completedTopics / totalTopics) * 100)
+                            : 0;
 
                         return (
                           <Link
@@ -771,7 +774,7 @@ const groupedSubjects = filteredSubjects.reduce(
                                     dark:text-white/50
                                   "
                                 >
-                                  {subject.code.slice(-3)}
+                                  {(subject.code || "SUB").slice(-3)}
                                 </div>
 
                                 <div className="min-w-0">
@@ -797,7 +800,7 @@ const groupedSubjects = filteredSubjects.reduce(
                                 </p>
 
                                 <p className="mt-1 text-xs font-medium">
-                                  {subject.faculty}
+                                  {subject.faculty || "Assigned Faculty"}
                                 </p>
 
                               </div>
@@ -811,7 +814,7 @@ const groupedSubjects = filteredSubjects.reduce(
                                 </p>
 
                                 <p className="mt-1 text-xs font-semibold">
-                                  {subject.credits}
+                                  {subject.credits ?? "—"}
                                 </p>
 
                               </div>
@@ -844,8 +847,8 @@ const groupedSubjects = filteredSubjects.reduce(
                                 </div>
 
                                 <p className="mt-1.5 text-[9px] text-black/30 dark:text-white/30">
-                                  {subject.completed} of{" "}
-                                  {subject.topics} topics completed
+                                  {completedTopics} of{" "}
+                                  {totalTopics} topics completed
                                 </p>
 
                               </div>
