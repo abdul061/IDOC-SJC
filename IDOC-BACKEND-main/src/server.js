@@ -29,7 +29,7 @@ const app = express();
 // CORS configuration - allow Vercel domains
 app.use(
   cors({
-    origin: "https://idoc-sjc.onrender.com",
+    origin: "https://idoc-sjc-1.onrender.com",
     credentials: true,
   })
 );
