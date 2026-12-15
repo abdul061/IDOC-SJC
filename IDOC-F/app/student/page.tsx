@@ -25,6 +25,7 @@ import {
 import {
   progressService,
 } from "@/services/progress.service";
+import StudentAcademicOverview from "@/components/academic/StudentAcademicOverview";
 
 /* =========================================================
    TYPES
@@ -2543,6 +2544,11 @@ export default function OverviewPage() {
       =================================================== */}
 
       <div className="mx-auto max-w-[1400px] px-5 py-8 md:px-10">
+
+        <StudentAcademicOverview
+          studentYear={selectedYear}
+          studentSemester={selectedSemester}
+        />
 
         {/* =================================================
             HERO

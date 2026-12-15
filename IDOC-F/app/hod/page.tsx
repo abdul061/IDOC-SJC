@@ -15,6 +15,7 @@ import {
   createCourse,
   Course,
 } from "@/services/hod/course.service";
+import HodAcademicOverview from "@/components/academic/HodAcademicOverview";
 
 export default function HODPage() {
   //creating interface for staff activity
@@ -265,6 +266,8 @@ const [staff, setStaff] = useState<Staff[]>([]);
               ))}
 
             </section>
+
+            <HodAcademicOverview />
 
             {/* PERFORMANCE */}
             <section className="mt-8 rounded-[28px] border border-black/[0.06] bg-white p-6 md:p-7">

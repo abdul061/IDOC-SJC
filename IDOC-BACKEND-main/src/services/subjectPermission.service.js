@@ -16,11 +16,15 @@ exports.getStudentAccessibleClassIds = async (studentId) => {
   }
 
   const profile = await StudentProfile.findOne({ student: studentId })
-    .select("class year semester section")
+    .select("class year semester section enrollmentStatus rollNumber")
     .lean();
 
-  if (!profile || !profile.class) {
-    return { profile: profile || null, classIds: [], courseId: null };
+  if (
+    !profile ||
+    !profile.class ||
+    (profile.enrollmentStatus && profile.enrollmentStatus !== "APPROVED")
+  ) {
+    return { profile: null, classIds: [], courseId: null };
   }
 
   const studentClass = await Class.findById(profile.class).select("course").lean();

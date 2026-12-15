@@ -58,6 +58,7 @@ export interface DayStatus {
 export interface TimetableEntry {
   _id?: string;
   weekday: number;
+  dayOrder?: number | null;
   period: number;
   startTime: string;
   endTime: string;

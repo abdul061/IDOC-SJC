@@ -48,6 +48,11 @@ export default function StaffSidebar() {
           path: "/staff/saved-plans",
         },
         {
+          name: "Profile",
+          icon: "◉",
+          path: "/staff/profile",
+        },
+        {
           name: "Settings",
           icon: "⚙",
           path: "/staff/settings",

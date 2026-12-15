@@ -59,10 +59,13 @@ export function hasRole(allowedRoles: string[]): boolean {
 /**
  * Log the user out: call the logout API, clear the access token, and redirect.
  */
-export async function logout(): Promise<void> {
+export async function logout(redirectTo?: string): Promise<void> {
   if (typeof window === "undefined") {
     return;
   }
+
+  const currentRole = getUserRole();
+  const isAdminPath = window.location.pathname.startsWith("/admin");
 
   try {
     await apiClient("/api/auth/logout", {
@@ -73,11 +76,12 @@ export async function logout(): Promise<void> {
   }
 
   localStorage.removeItem("accessToken");
-  window.location.href = "/login";
+  window.location.href = redirectTo || (currentRole === "admin" || isAdminPath ? "/admin/login" : "/login");
 }
 
 export const ROLE_DASHBOARD: Record<string, string> = {
   student: "/student",
   staff: "/staff",
   hod: "/hod",
+  admin: "/admin/dashboard",
 };

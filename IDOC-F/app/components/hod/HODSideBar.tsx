@@ -47,6 +47,8 @@ export default function HODSidebar({
         return "☀";
       case "Timetable":
         return "◷";
+      case "Profile":
+        return "◉";
       default:
         return "◌";
     }

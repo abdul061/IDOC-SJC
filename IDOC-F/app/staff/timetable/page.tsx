@@ -3,49 +3,50 @@
 import { useEffect, useState, useCallback } from "react";
 import { useToast } from "@/components/toast/ToastContext";
 import { apiClient } from "@/lib/apiClient";
-import { calendarService } from "@/services/calendar.service";
+import { calendarService, Timetable } from "@/services/calendar.service";
 import { getMyAssignments } from "@/services/staff/subjectAssignment.service";
+import { useDayOrder } from "@/hooks/useDayOrder";
+import DayOrderCard from "@/components/academic/DayOrderCard";
+import TodayTimetable from "@/components/academic/TodayTimetable";
+import AcademicCalendar from "@/components/academic/AcademicCalendar";
+import type { TodayTimetableEntry } from "@/types/academic";
 
-const WEEKDAYS: { value: number; label: string }[] = [
-  { value: 1, label: "Monday" },
-  { value: 2, label: "Tuesday" },
-  { value: 3, label: "Wednesday" },
-  { value: 4, label: "Thursday" },
-  { value: 5, label: "Friday" },
-];
-
-const getEntriesForDay = (entries: any[], weekday: number) =>
-  entries
-    .filter((e: any) => e.weekday === weekday)
-    .sort((a: any, b: any) => (a.startTime || "").localeCompare(b.startTime || ""));
+const DAY_ORDERS = [1, 2, 3, 4, 5, 6];
 
 export default function StaffTimetablePage() {
   const { showToast } = useToast();
-  const [timetables, setTimetables] = useState<Array<{
-    classId: string;
-    className: string;
-    section: string;
-    timetable: any;
-  }>>([]);
+  const { dayInfo, timetable: todayTimetable, loading: todayLoading, error: todayError } =
+    useDayOrder({ includeTimetable: true });
+
+  const [timetables, setTimetables] = useState<
+    Array<{
+      classId: string;
+      className: string;
+      section: string;
+      timetable: Timetable;
+    }>
+  >([]);
   const [loading, setLoading] = useState(true);
 
   const loadStaffTimetables = useCallback(async () => {
+    await Promise.resolve();
+    setLoading(true);
     try {
-      setLoading(true);
       const assignments = await getMyAssignments();
       const classIds = new Set<string>();
       const classNames: Record<string, { name: string; section: string }> = {};
 
       try {
         const classesData = await apiClient("/api/classes");
-        const classesList = classesData.classes || [];
-        classesList.forEach((c: any) => {
+        const classesList: Array<{ _id: string; name: string; section?: string }> =
+          classesData.classes || [];
+        classesList.forEach((c) => {
           classNames[c._id] = { name: c.name, section: c.section || "" };
         });
       } catch {}
 
-      assignments.forEach((assignment: any) => {
-        const subj = assignment?.subject;
+      assignments.forEach((assignment) => {
+        const subj = assignment?.subject as unknown as { class?: string | { _id?: string } } | undefined;
         const cid = typeof subj?.class === "object" ? subj?.class?._id : subj?.class;
         if (cid) classIds.add(cid);
       });
@@ -80,100 +81,133 @@ export default function StaffTimetablePage() {
   }, [showToast]);
 
   useEffect(() => {
-    loadStaffTimetables();
+    const t = setTimeout(() => {
+      void loadStaffTimetables();
+    }, 0);
+    return () => clearTimeout(t);
   }, [loadStaffTimetables]);
 
-  if (loading) {
-    return (
-      <main className="mx-auto max-w-5xl px-6 py-10">
-        <p className="text-xs font-semibold uppercase tracking-[.18em] text-teal-700">My Timetable</p>
-        <h1 className="mt-2 text-3xl font-semibold tracking-tight">My Teaching Schedule</h1>
-        <p className="py-16 text-center text-sm text-black/50">Loading…</p>
-      </main>
-    );
-  }
-
   return (
-    <main className="mx-auto max-w-5xl px-6 py-10">
-      <p className="text-xs font-semibold uppercase tracking-[.18em] text-teal-700">My Timetable</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-tight">My Teaching Schedule</h1>
-      <p className="mt-2 text-sm text-black/55 dark:text-white/50">
-        View your weekly teaching timetable across all assigned classes.
-      </p>
+    <main className="mx-auto max-w-6xl space-y-6 px-5 py-8 md:px-8">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-teal-700 dark:text-teal-400">
+          My Timetable
+        </p>
+        <h1 className="mt-1.5 text-3xl font-bold tracking-tight">My Teaching Schedule</h1>
+        <p className="mt-1 text-sm text-black/55 dark:text-white/55">
+          View your day-order teaching schedule across assigned classes and the institutional calendar.
+        </p>
+      </div>
 
-      {timetables.length === 0 && (
-        <div className="mt-8 rounded-2xl border border-dashed border-black/15 px-12 py-20 text-center dark:border-white/15">
-          <h2 className="font-medium">No timetables published yet</h2>
-          <p className="mt-2 text-sm text-black/50">
-            Your department hasn't published any timetables for your assigned classes.
+      <DayOrderCard
+        dayInfo={dayInfo}
+        loading={todayLoading}
+        error={todayError}
+        subtitle="Faculty schedule"
+      />
+
+      <TodayTimetable
+        data={todayTimetable}
+        loading={todayLoading}
+        error={todayError}
+        role="staff"
+      />
+
+      {/* Full Day Order 1-6 Schedule per Assigned Class */}
+      {loading ? (
+        <p className="py-12 text-center text-sm text-black/50 dark:text-white/50">
+          Loading assigned class timetables…
+        </p>
+      ) : timetables.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-black/15 px-8 py-14 text-center dark:border-white/15">
+          <h2 className="font-medium">No published teaching timetables yet</h2>
+          <p className="mt-2 text-sm text-black/50 dark:text-white/50">
+            Your department hasn&apos;t published timetables containing your periods yet.
           </p>
         </div>
+      ) : (
+        timetables.map((ct) => {
+          const entries = (ct.timetable.entries || []) as unknown as TodayTimetableEntry[];
+          const usesExplicit = entries.some(
+            (e) => e.dayOrder !== undefined && e.dayOrder !== null
+          );
+
+          return (
+            <section
+              key={ct.classId}
+              className="rounded-[26px] border border-black/[0.08] bg-white p-6 dark:border-white/[0.08] dark:bg-[#151619]"
+            >
+              <div className="mb-4">
+                <h2 className="text-xl font-bold">{ct.className}</h2>
+                {ct.section && (
+                  <p className="mt-0.5 text-xs text-black/45 dark:text-white/45">
+                    Section {ct.section}
+                  </p>
+                )}
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                {DAY_ORDERS.map((order) => {
+                  const dayEntries = entries
+                    .filter((e) =>
+                      usesExplicit
+                        ? Number(e.dayOrder) === order
+                        : Number(e.dayOrder ?? e.weekday) === order
+                    )
+                    .sort((a, b) =>
+                      String(a.startTime || "").localeCompare(String(b.startTime || ""))
+                    );
+
+                  return (
+                    <div
+                      key={order}
+                      className="rounded-2xl border border-black/[0.06] bg-black/[0.015] p-4 dark:border-white/[0.07] dark:bg-white/[0.02]"
+                    >
+                      <h3 className="text-xs font-bold uppercase tracking-wider text-black/60 dark:text-white/60">
+                        Day Order {order}
+                      </h3>
+                      {dayEntries.length > 0 ? (
+                        <div className="mt-2.5 space-y-2">
+                          {dayEntries.map((entry) => {
+                            const subjLabel =
+                              typeof entry.subject === "object"
+                                ? entry.subject?.name || entry.subject?.code
+                                : entry.subject;
+                            return (
+                              <div
+                                key={entry._id}
+                                className="rounded-xl border border-black/[0.05] bg-white px-3 py-2 text-xs dark:border-white/[0.06] dark:bg-[#1c1e22]"
+                              >
+                                <p className="font-semibold">
+                                  {entry.startTime}–{entry.endTime} · {subjLabel || "Subject"}
+                                </p>
+                                <p className="mt-0.5 text-[11px] text-black/50 dark:text-white/50">
+                                  Period {entry.period} · {entry.classroom || "TBA"}
+                                </p>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="mt-2 text-xs text-black/40 dark:text-white/40">
+                          No periods assigned
+                        </p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })
       )}
 
-      {timetables.map((ct) => {
-        const entries = ct.timetable.entries || [];
-        return (
-          <section key={ct.classId} className="mt-8 rounded-2xl border border-black/[0.08] bg-white p-6 dark:border-white/[0.08] dark:bg-white/[0.035]">
-            <div className="flex items-start justify-between mb-4">
-              <div>
-                <h2 className="text-xl font-bold">{ct.className}</h2>
-                <p className="mt-1 text-xs text-black/40">{ct.section}</p>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-full border-collapse text-[10px]">
-                <thead>
-                  <tr className="border-b border-black/[0.06] bg-black/[0.02]">
-                    <th className="px-3 py-3 text-left font-semibold uppercase tracking-[0.12em] text-black/25">Period / Time</th>
-                    {WEEKDAYS.map((d) => (
-                      <th key={d.value} className="px-3 py-3 text-center font-semibold uppercase tracking-[0.12em] text-black/25">
-                        {d.label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {[1, 2, 3, 4, 5, 6, 7, 8].map((period) => {
-                    const timeEntry = WEEKDAYS
-                      .map((d) => getEntriesForDay(entries, d.value).find((e: any) => e.period === period))
-                      .find(Boolean);
-                    return (
-                      <tr key={period} className="border-b border-black/[0.05]">
-                        <td className="px-3 py-4 font-medium text-black/60">
-                          Period {period}
-                          {timeEntry ? (
-                            <span className="ml-1 text-[9px] text-black/30">{timeEntry.startTime}–{timeEntry.endTime}</span>
-                          ) : null}
-                        </td>
-                        {WEEKDAYS.map((d) => {
-                          const entry = getEntriesForDay(entries, d.value).find((e: any) => e.period === period);
-                          return (
-                            <td key={d.value} className="px-3 py-4 text-center h-20">
-                              {entry ? (
-                                <div className="flex flex-col items-center justify-center h-full gap-1">
-                                  <div className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-black text-[9px] font-bold text-white">
-                                    {entry.subject?.code || entry.subject || "SUBJ"}
-                                  </div>
-                                  <span className="text-[9px] text-black/40">{entry.staff?.name || entry.staff || "Staff"}</span>
-                                </div>
-                              ) : (
-                                <div className="h-full flex items-center justify-center">
-                                  <span className="text-black/10">–</span>
-                                </div>
-                              )}
-                            </td>
-                          );
-                        })}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </section>
-        );
-      })}
+      <AcademicCalendar
+        editable={false}
+        showUpcomingEvents={true}
+        compactEvents={true}
+        title="Academic Calendar"
+      />
     </main>
   );
 }

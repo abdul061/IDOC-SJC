@@ -10,6 +10,7 @@ import {
   getMyAssignments,
   StaffAssignment,
 } from "@/services/staff/subjectAssignment.service";
+import StaffAcademicOverview from "@/components/academic/StaffAcademicOverview";
 
 
 export default function StaffPage() {
@@ -94,6 +95,9 @@ export default function StaffPage() {
                 {error}
               </div>
             )}
+
+            <StaffAcademicOverview />
+
             {/* STATS */}
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
 

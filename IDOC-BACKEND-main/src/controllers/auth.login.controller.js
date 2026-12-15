@@ -1,8 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-
 const User = require("../models/User");
-
+const { resolveUserSessionState } = require("../services/onboarding.service");
 const {
   recordFailedLogin,
   clearLoginAttempts,
@@ -20,65 +19,50 @@ const loginUser = async (req, res) => {
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-
-    const user = await User.findOne({
-      email: normalizedEmail,
-    });
+    const user = await User.findOne({ email: normalizedEmail });
 
     if (!user) {
       recordFailedLogin(normalizedEmail);
-
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password 123",
+        message: "Invalid email or password",
       });
     }
 
-    const passwordMatch = await bcrypt.compare(
-      password,
-      user.password
-    );
+    if (user.isActive === false) {
+      return res.status(403).json({
+        success: false,
+        message: "Your account has been deactivated. Contact an administrator.",
+      });
+    }
 
+    const passwordMatch = await bcrypt.compare(password, user.password);
     if (!passwordMatch) {
       recordFailedLogin(normalizedEmail);
-
       return res.status(401).json({
         success: false,
-        message: "Invalid email or password 1",
+        message: "Invalid email or password",
       });
     }
 
     clearLoginAttempts(normalizedEmail);
 
-    // Short-lived access token
     const accessToken = jwt.sign(
-      {
-        id: user._id.toString(),
-        role: user.role,
-      },
+      { id: user._id.toString(), role: user.role },
       process.env.JWT_SECRET,
-      {
-        expiresIn: "15m",
-      }
+      { expiresIn: "15m" }
     );
 
-    // Long-lived refresh token
-const refreshToken = jwt.sign(
-  {
-    id: user._id.toString(),
-    role: user.role,
-  },
-  process.env.REFRESH_TOKEN_SECRET,
-  {
-    expiresIn: "7d",
-  }
-);
+    const refreshToken = jwt.sign(
+      { id: user._id.toString(), role: user.role },
+      process.env.REFRESH_TOKEN_SECRET,
+      { expiresIn: "7d" }
+    );
 
-    // Store refresh token in database
     user.refreshToken = refreshToken;
+    user.lastLogin = new Date();
     await user.save();
 
-    // Send refresh token through HttpOnly cookie
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -86,22 +70,16 @@ const refreshToken = jwt.sign(
       maxAge: 7 * 24 * 60 * 60 * 1000,
     });
 
+    const sessionUser = await resolveUserSessionState(user);
+
     return res.status(200).json({
       success: true,
       message: "Login successful",
-
       accessToken,
-
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-      },
+      user: sessionUser,
     });
   } catch (error) {
     console.error("Login error:", error);
-
     return res.status(500).json({
       success: false,
       message: "Something went wrong",
@@ -109,6 +87,4 @@ const refreshToken = jwt.sign(
   }
 };
 
-module.exports = {
-  loginUser,
-};
+module.exports = { loginUser };

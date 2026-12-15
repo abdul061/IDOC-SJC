@@ -52,6 +52,11 @@ export default function StudentSidebar() {
           icon: "♡",
         },
         {
+          name: "Profile",
+          href: "/student/profile",
+          icon: "◉",
+        },
+        {
           name: "Settings",
           href: "/student/settings",
           icon: "⚙",
@@ -298,7 +303,7 @@ export default function StudentSidebar() {
               }
             `}
           >
-            Keep going. You're making steady progress.
+            Keep going. You&apos;re making steady progress.
           </p>
 
         </div>

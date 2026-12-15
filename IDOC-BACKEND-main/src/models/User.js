@@ -28,6 +28,45 @@ const userSchema = new mongoose.Schema(
       default: "student",
     },
 
+    phone: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    profileImage: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    isActive: {
+      type: Boolean,
+      default: true,
+    },
+
+    onboardingStatus: {
+      type: String,
+      enum: ["INCOMPLETE", "PENDING_APPROVAL", "APPROVED", "REJECTED"],
+      default: "INCOMPLETE",
+    },
+
+    profileCompleted: {
+      type: Boolean,
+      default: false,
+    },
+
+    rejectionReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    lastLogin: {
+      type: Date,
+      default: null,
+    },
+
     refreshToken: {
       type: String,
       default: null,
@@ -38,8 +77,6 @@ const userSchema = new mongoose.Schema(
   }
 );
 
-// No pre-save middleware - store password as-is
-// Method to compare password for login (plain comparison)
 userSchema.methods.comparePassword = function (candidatePassword) {
   return this.password === candidatePassword;
 };

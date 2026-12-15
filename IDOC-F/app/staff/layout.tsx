@@ -135,6 +135,15 @@ export default function StaffLayout({
   </Link>
 
   <Link
+    href="/staff/profile"
+    onClick={() => setMobileSidebarOpen(false)}
+    className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/45 transition hover:bg-white/5 hover:text-white"
+  >
+    <span className="w-4 text-center">◉</span>
+    Profile
+  </Link>
+
+  <Link
     href="/staff/settings"
     onClick={() => setMobileSidebarOpen(false)}
     className="mt-1 flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-white/45 transition hover:bg-white/5 hover:text-white"

@@ -5,6 +5,7 @@ import { useState,useEffect } from "react";
 
 import { useRouter } from "next/navigation";
 import { useToast } from "@/components/toast/ToastContext";
+import { onboardingService } from "@/services/onboarding";
 export default function LoginPage() {
   const { showToast } = useToast();
   const [showPassword, setShowPassword] = useState(false);
@@ -17,47 +18,38 @@ export default function LoginPage() {
   const router = useRouter();
 
 useEffect(() => {
-  checkExistingSession();
-}, []);
+  let active = true;
+  const checkExistingSession = async () => {
+    try {
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/auth/refresh`,
+        {
+          method: "POST",
+          credentials: "include",
+        }
+      );
 
-const checkExistingSession = async () => {
-  console.log("CHECKING EXISTING SESSION");
+      const data = await response.json();
+      if (!active || !response.ok) return;
 
-  try {
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_API_URL}/api/auth/refresh`,
-      {
-        method: "POST",
-        credentials: "include",
+      if (data.accessToken) {
+        localStorage.setItem("accessToken", data.accessToken);
       }
-    );
 
-    console.log("REFRESH STATUS:", response.status);
-
-    const data = await response.json();
-
-    console.log("REFRESH RESPONSE:", data);
-
-    if (!response.ok) {
-      console.log("REFRESH FAILED");
-      return;
+      if (data.user?.role) {
+        const target = data.user.redirectTo || `/${data.user.role}`;
+        router.replace(target);
+      }
+    } catch (error) {
+      console.error("SESSION CHECK ERROR:", error);
     }
+  };
 
-    if (data.accessToken) {
-      localStorage.setItem("accessToken", data.accessToken);
-    }
-
-    if (data.user?.role) {
-      console.log("REDIRECTING TO:", `/${data.user.role}`);
-
-      router.replace(`/${data.user.role}`);
-    } else {
-      console.log("NO ROLE IN REFRESH RESPONSE");
-    }
-  } catch (error) {
-    console.error("SESSION CHECK ERROR:", error);
-  }
-};
+  void checkExistingSession();
+  return () => {
+    active = false;
+  };
+}, [router]);
 const handleLogin = async () => {
   console.log("LOGIN CLICKED");
 
@@ -94,6 +86,16 @@ const handleLogin = async () => {
 
     localStorage.setItem("accessToken", data.accessToken);
 
+    let destination = data.user.redirectTo || `/${data.user.role}`;
+    try {
+      const sessionUser = await onboardingService.getSessionMe();
+      if (sessionUser?.redirectTo) {
+        destination = sessionUser.redirectTo;
+      }
+    } catch {
+      // Fall back to redirectTo returned by login
+    }
+
     showToast({
       type: "success",
       title: "Welcome back!",
@@ -101,7 +103,7 @@ const handleLogin = async () => {
       duration: 3000,
     });
 
-    router.push(`/${data.user.role}`);
+    router.push(destination);
   } catch (error) {
     console.error("LOGIN ERROR:", error);
 

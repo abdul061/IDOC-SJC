@@ -7,6 +7,7 @@ import {
   AcademicCalendar,
   WorkingDay,
 } from "@/services/calendar.service";
+import ReadOnlyInstitutionalCalendar from "@/components/academic/AcademicCalendar";
 
 const WEEKDAYS: { value: WorkingDay; label: string }[] = [
   { value: 0, label: "Sunday" },
@@ -138,8 +139,21 @@ export default function WorkingDaysPage() {
       <p className="text-xs font-semibold uppercase tracking-[.18em] text-teal-700">Working Days</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight">Set Working Days</h1>
       <p className="mt-2 text-sm text-black/55 dark:text-white/50">
-        Define which days of the week are working days for your department.
+        View the authoritative institution-wide academic calendar (managed by Administration) and department-level working weekday metadata.
       </p>
+
+      <div className="mt-6 rounded-2xl border border-amber-200/80 bg-amber-50/70 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/20 dark:bg-amber-500/10 dark:text-amber-200">
+        Institution-wide working days, holidays, and day-order settings are managed exclusively by Administrators. Department calendars cannot override the institution-wide day order.
+      </div>
+
+      <div className="mt-6">
+        <ReadOnlyInstitutionalCalendar
+          editable={false}
+          showUpcomingEvents={true}
+          compactEvents={true}
+          title="Authoritative Institution Calendar (Read-Only)"
+        />
+      </div>
 
       <section className="mt-8 rounded-2xl border border-black/[0.08] bg-white p-6 dark:border-white/[0.08] dark:bg-white/[0.035]">
         <div className="flex items-start justify-between mb-6">

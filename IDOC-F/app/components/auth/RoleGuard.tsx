@@ -1,58 +1,116 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useRouter, usePathname } from "next/navigation";
-
 import { getUserRole, ROLE_DASHBOARD } from "@/lib/auth";
+import { onboardingService } from "@/services/onboarding";
 
 interface RoleGuardProps {
   allowedRoles: string[];
+  requireCompletedProfile?: boolean;
   children: React.ReactNode;
 }
 
+const emptySubscribe = () => () => {};
+
 /**
- * RoleGuard restricts access to a route based on the user's role.
+ * RoleGuard restricts access to a route based on role AND onboarding status.
  *
- * - No token → redirect to /login
- * - Role not in allowedRoles → redirect to the user's own dashboard
- * - Role matches → render children
+ * - Unauthenticated -> /admin/login (for admin) or /login
+ * - Wrong role -> user's resolved redirectTo/dashboard
+ * - Incomplete or pending profile (when requireCompletedProfile is true) -> onboarding/pending
  */
 export default function RoleGuard({
   allowedRoles,
+  requireCompletedProfile = true,
   children,
 }: RoleGuardProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [checked, setChecked] = useState(false);
-  const [role, setRole] = useState<string | null>(null);
+  const currentRole = useSyncExternalStore(
+    emptySubscribe,
+    () => getUserRole(),
+    () => "__ssr__"
+  );
+  const [verifiedPath, setVerifiedPath] = useState<string | null>(null);
+
+  const roleMatches =
+    currentRole !== "__ssr__" &&
+    currentRole !== null &&
+    allowedRoles.includes(currentRole);
 
   useEffect(() => {
-    const currentRole = getUserRole();
-    setRole(currentRole);
+    if (currentRole === "__ssr__") return;
 
     if (!currentRole) {
-      // Not authenticated → send to login
-      router.replace("/login");
-      setChecked(true);
+      const loginRoute = allowedRoles.includes("admin") ? "/admin/login" : "/login";
+      router.replace(loginRoute);
       return;
     }
 
     if (!allowedRoles.includes(currentRole)) {
-      // Authenticated but wrong role → send to their own dashboard
       const dashboard = ROLE_DASHBOARD[currentRole] || "/login";
       if (pathname !== dashboard) {
         router.replace(dashboard);
       }
-      setChecked(true);
       return;
     }
 
-    // Correct role → allow access
-    setChecked(true);
-  }, [allowedRoles, router, pathname]);
+    // Admin routes do not go through academic onboarding
+    if (currentRole === "admin" || !requireCompletedProfile) {
+      const t = setTimeout(() => setVerifiedPath(pathname), 0);
+      return () => clearTimeout(t);
+    }
 
-  // Don't render children until we've verified the role
-  if (!checked) {
+    let cancelled = false;
+    onboardingService
+      .getSessionMe()
+      .then((session) => {
+        if (cancelled) return;
+        const isOnboardingPath = pathname.startsWith("/onboarding");
+
+        if (!session.profileCompleted || session.onboardingStatus !== "APPROVED") {
+          const target = session.redirectTo || "/onboarding/pending";
+          if (pathname !== target) {
+            router.replace(target);
+            return;
+          }
+          setVerifiedPath(pathname);
+          return;
+        }
+
+        // Approved user trying to visit /onboarding -> send to their dashboard
+        if (isOnboardingPath) {
+          const target = session.dashboardRoute || ROLE_DASHBOARD[session.role];
+          if (pathname !== target) {
+            router.replace(target);
+            return;
+          }
+        }
+
+        setVerifiedPath(pathname);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        // Token invalid/expired and refresh failed -> send to login
+        const stillHasToken = Boolean(localStorage.getItem("accessToken"));
+        if (!stillHasToken) {
+          router.replace("/login");
+        } else {
+          setVerifiedPath(pathname);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentRole, allowedRoles, requireCompletedProfile, router, pathname]);
+
+  if (!roleMatches) {
+    return null;
+  }
+
+  if (currentRole !== "admin" && requireCompletedProfile && verifiedPath !== pathname) {
     return null;
   }
 

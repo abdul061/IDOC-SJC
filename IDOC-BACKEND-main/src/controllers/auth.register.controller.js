@@ -1,5 +1,8 @@
 const bcrypt = require("bcryptjs");
+const jwt = require("jsonwebtoken");
 const User = require("../models/User");
+
+const ALLOWED_PUBLIC_ROLES = new Set(["student", "staff", "hod"]);
 
 const registerUser = async (req, res) => {
   try {
@@ -12,8 +15,34 @@ const registerUser = async (req, res) => {
       });
     }
 
+    const requestedRole = role ? String(role).trim().toLowerCase() : "student";
+
+    if (requestedRole === "admin") {
+      let callerIsAdmin = false;
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith("Bearer ") && process.env.JWT_SECRET) {
+        try {
+          const decoded = jwt.verify(authHeader.split(" ")[1], process.env.JWT_SECRET);
+          callerIsAdmin = decoded?.role === "admin";
+        } catch {
+          callerIsAdmin = false;
+        }
+      }
+      if (!callerIsAdmin) {
+        return res.status(403).json({
+          success: false,
+          message: "Administrator accounts cannot be self-registered",
+        });
+      }
+    } else if (!ALLOWED_PUBLIC_ROLES.has(requestedRole)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid user role",
+      });
+    }
+
     const existingUser = await User.findOne({
-      email: email.toLowerCase(),
+      email: email.toLowerCase().trim(),
     });
 
     if (existingUser) {
@@ -26,10 +55,10 @@ const registerUser = async (req, res) => {
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const user = await User.create({
-      name,
-      email,
+      name: String(name).trim(),
+      email: email.toLowerCase().trim(),
       password: hashedPassword,
-      role: role || "student",
+      role: requestedRole,
     });
 
     return res.status(201).json({

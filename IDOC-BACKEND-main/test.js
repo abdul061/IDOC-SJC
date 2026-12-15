@@ -93,6 +93,7 @@ who is learning it for the first time.
   } catch (error) {
     console.error("MiniMax test failed:");
     console.error(error);
+    process.exitCode = 1;
   }
 }
 

@@ -3,6 +3,8 @@ require("dotenv").config();
 const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
+const authenticateUser = require("./middleware/auth.middleware");
+const calendarController = require("./controllers/calendar.controller");
 
 // Database connection (only connect once)
 let dbConnected = false;
@@ -26,10 +28,26 @@ connectDB();
 // Express app setup
 const app = express();
 
-// CORS configuration - allow Vercel domains
+// CORS configuration - allow production frontend, local dev, and configured CORS_ORIGIN
+const allowedOrigins = new Set(
+  [
+    "https://idoc-sjc.onrender.com",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    ...(process.env.CORS_ORIGIN
+      ? process.env.CORS_ORIGIN.split(",").map((item) => item.trim()).filter(Boolean)
+      : []),
+  ]
+);
+
 app.use(
   cors({
-    origin: "https://idoc-sjc.onrender.com",
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error("CORS origin not allowed"));
+    },
     credentials: true,
   })
 );
@@ -86,6 +104,7 @@ app.use("/api/auth/login", require("./routes/auth.login.routes"));
 app.use("/api/auth/register", require("./routes/auth.register.routes"));
 app.use("/api/auth/refresh", require("./routes/auth.refresh.routes"));
 app.use("/api/auth/logout", require("./routes/auth.logout.routes"));
+app.use("/api/auth/me", require("./routes/auth.me.routes"));
 
 app.use("/api/courses", require("./routes/course.routes"));
 app.use("/api/classes", require("./routes/class.routes"));
@@ -98,12 +117,17 @@ app.use("/api/teaching-plans", require("./routes/teachingPlan.routes"));
 
 app.use("/api/student/progress", require("./routes/student.progress.routes"));
 app.use("/api/student", require("./routes/student.profile.routes"));
+app.use("/api/faculty", require("./routes/faculty.routes"));
+app.use("/api/hod", require("./routes/hodProfile.routes"));
+app.use("/api/onboarding", require("./routes/onboarding.routes"));
+app.use("/api/admin", require("./routes/adminUsers.routes"));
 app.use("/api/ai", require("./routes/ai.routes"));
 app.use("/api/syllabus", require("./routes/syllabus.routes"));
 app.use("/api/subject-assignments", require("./routes/subjectAssignment.routes"));
 app.use("/api/teaching-content", require("./routes/teachingContent.routes"));
 app.use("/api/academic-materials", require("./routes/academicMaterial.routes"));
 app.use("/api/academic", require("./routes/calendar.routes"));
+app.get("/api/academic-calendar-by-date", authenticateUser, calendarController.getAcademicCalendarByDate);
 app.use("/api/notifications", require("./routes/notification.routes"));
 app.use("/api/hod-departments", require("./routes/hodDepartment.routes"));
 app.use("/api/staff-departments", require("./routes/staffDepartment.routes"));

@@ -12,6 +12,7 @@ const primary = [
   { name: "Timetable", href: "/student/timetable", icon: "◷" },
 ];
 const more = [
+  { name: "Profile", href: "/student/profile", icon: "◉" },
   { name: "Important questions", href: "/student/materials?type=important-questions", icon: "✳" },
   { name: "Saved materials", href: "/student/materials?saved=true", icon: "♡" },
   { name: "Notifications", href: "/student/notifications", icon: "◌" },

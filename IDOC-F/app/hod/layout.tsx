@@ -24,6 +24,7 @@ const navigation = [
       { name: "Assignments", href: "/hod/assignments" },
       { name: "Mentors", href: "/hod/mentors" },
       { name: "Performance", href: "/hod/performance" },
+      { name: "Profile", href: "/hod/profile" },
     ],
   },
 ];
