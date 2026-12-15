@@ -31,7 +31,7 @@ const app = express();
 // CORS configuration - allow production frontend, local dev, and configured CORS_ORIGIN
 const allowedOrigins = new Set(
   [
-    "https://idoc-sjc.onrender.com",
+    "https://idoc-sjc-1.onrender.com",
     "http://localhost:3000",
     "http://127.0.0.1:3000",
     ...(process.env.CORS_ORIGIN
