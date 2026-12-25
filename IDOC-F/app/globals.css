@@ -70,3 +70,25 @@ body {
 
 * { border-color: var(--border); }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm 16mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    color-scheme: light !important;
+    min-height: auto !important;
+  }
+
+  .agreement-sheet {
+    background: #ffffff !important;
+    color: #000000 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+}
